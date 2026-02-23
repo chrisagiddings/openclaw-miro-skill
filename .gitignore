@@ -1,0 +1,33 @@
+# Environment variables
+.env
+.env.local
+*.env
+
+# Tokens and credentials
+tokens/
+*.token
+
+# Output files
+*.png
+*.pdf
+output/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+
+# Node modules (if we add TypeScript later)
+node_modules/
+
+# Test output
+test-output/
