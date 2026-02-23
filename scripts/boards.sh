@@ -14,6 +14,7 @@ fi
 list_boards() {
   local limit="${1:-20}"
   local query="${2:-}"
+  local sort="${3:-default}"
   
   local url="$BASE_URL/boards?limit=$limit"
   
@@ -21,40 +22,104 @@ list_boards() {
     url="$url&query=$(printf '%s' "$query" | jq -sRr @uri)"
   fi
   
-  curl -s -H "Authorization: Bearer $TOKEN" "$url" | jq '.'
+  if [ "$sort" != "default" ]; then
+    url="$url&sort=$sort"
+  fi
+  
+  RESPONSE=$(curl -s -w "\n%{http_code}" \
+    -H "Authorization: Bearer $TOKEN" "$url")
+  
+  STATUS=$(echo "$RESPONSE" | tail -n1)
+  BODY=$(echo "$RESPONSE" | sed '$d')
+  
+  if [ "$STATUS" = "200" ]; then
+    echo "$BODY" | jq '.'
+  else
+    echo "Error: HTTP $STATUS" >&2
+    echo "$BODY" | jq '.' >&2
+    return 1
+  fi
 }
 
 create_board() {
   local name="$1"
   local description="${2:-}"
+  local policy="${3:-private}"
   
   local payload=$(jq -n \
     --arg name "$name" \
     --arg desc "$description" \
-    '{name: $name, description: $desc}')
+    --arg policy "$policy" \
+    '{
+      name: $name,
+      description: $desc,
+      policy: {
+        permissionsPolicy: {
+          collaborationToolsStartAccess: "all_editors",
+          copyAccess: "team_members_with_editing_rights",
+          sharingAccess: "team_members_with_editing_rights"
+        },
+        sharingPolicy: {
+          access: $policy,
+          teamAccess: "edit"
+        }
+      }
+    }')
   
-  curl -s -X POST \
+  RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
     -H "Authorization: Bearer $TOKEN" \
     -H "Content-Type: application/json" \
     -d "$payload" \
-    "$BASE_URL/boards" | jq '.'
+    "$BASE_URL/boards")
+  
+  STATUS=$(echo "$RESPONSE" | tail -n1)
+  BODY=$(echo "$RESPONSE" | sed '$d')
+  
+  if [ "$STATUS" = "201" ] || [ "$STATUS" = "200" ]; then
+    echo "$BODY" | jq '.'
+  else
+    echo "Error: HTTP $STATUS" >&2
+    echo "$BODY" | jq '.' >&2
+    return 1
+  fi
 }
 
 get_board() {
   local board_id="$1"
   
-  curl -s -H "Authorization: Bearer $TOKEN" \
-    "$BASE_URL/boards/$board_id" | jq '.'
+  RESPONSE=$(curl -s -w "\n%{http_code}" \
+    -H "Authorization: Bearer $TOKEN" \
+    "$BASE_URL/boards/$board_id")
+  
+  STATUS=$(echo "$RESPONSE" | tail -n1)
+  BODY=$(echo "$RESPONSE" | sed '$d')
+  
+  if [ "$STATUS" = "200" ]; then
+    echo "$BODY" | jq '.'
+  else
+    echo "Error: HTTP $STATUS" >&2
+    echo "$BODY" | jq '.' >&2
+    return 1
+  fi
 }
 
 delete_board() {
   local board_id="$1"
   
-  curl -s -X DELETE \
+  RESPONSE=$(curl -s -w "\n%{http_code}" -X DELETE \
     -H "Authorization: Bearer $TOKEN" \
-    "$BASE_URL/boards/$board_id"
+    "$BASE_URL/boards/$board_id")
   
-  echo "Board $board_id deleted"
+  STATUS=$(echo "$RESPONSE" | tail -n1)
+  
+  if [ "$STATUS" = "204" ] || [ "$STATUS" = "200" ]; then
+    echo "Board $board_id deleted successfully"
+  else
+    BODY=$(echo "$RESPONSE" | sed '$d')
+    echo "Error: HTTP $STATUS" >&2
+    echo "$BODY" | jq '.' >&2
+    return 1
+  fi
 }
 
 usage() {

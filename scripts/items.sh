@@ -14,22 +14,47 @@ fi
 list_items() {
   local board_id="$1"
   local type="${2:-}"
+  local limit="${3:-50}"
   
-  local url="$BASE_URL/boards/$board_id/items"
+  local url="$BASE_URL/boards/$board_id/items?limit=$limit"
   
   if [ -n "$type" ]; then
-    url="$url?type=$type"
+    url="$url&type=$type"
   fi
   
-  curl -s -H "Authorization: Bearer $TOKEN" "$url" | jq '.'
+  RESPONSE=$(curl -s -w "\n%{http_code}" \
+    -H "Authorization: Bearer $TOKEN" "$url")
+  
+  STATUS=$(echo "$RESPONSE" | tail -n1)
+  BODY=$(echo "$RESPONSE" | sed '$d')
+  
+  if [ "$STATUS" = "200" ]; then
+    echo "$BODY" | jq '.'
+  else
+    echo "Error: HTTP $STATUS" >&2
+    echo "$BODY" | jq '.' >&2
+    return 1
+  fi
 }
 
 create_sticky_note() {
   local board_id="$1"
   local content="$2"
-  local color="${3:-yellow}"
+  local color="${3:-light_yellow}"
   local x="${4:-0}"
   local y="${5:-0}"
+  
+  # Map common color names to Miro's color codes
+  case "$color" in
+    yellow) color="light_yellow" ;;
+    red) color="red" ;;
+    green) color="green" ;;
+    blue) color="blue" ;;
+    orange) color="orange" ;;
+    pink) color="light_pink" ;;
+    purple) color="violet" ;;
+    gray|grey) color="gray" ;;
+  esac
   
   local payload=$(jq -n \
     --arg content "$content" \
@@ -47,14 +72,29 @@ create_sticky_note() {
       position: {
         x: ($x | tonumber),
         y: ($y | tonumber)
+      },
+      geometry: {
+        width: 200,
+        height: 200
       }
     }')
   
-  curl -s -X POST \
+  RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
     -H "Authorization: Bearer $TOKEN" \
     -H "Content-Type: application/json" \
     -d "$payload" \
-    "$BASE_URL/boards/$board_id/sticky_notes" | jq '.'
+    "$BASE_URL/boards/$board_id/sticky_notes")
+  
+  STATUS=$(echo "$RESPONSE" | tail -n1)
+  BODY=$(echo "$RESPONSE" | sed '$d')
+  
+  if [ "$STATUS" = "201" ] || [ "$STATUS" = "200" ]; then
+    echo "$BODY" | jq '.'
+  else
+    echo "Error: HTTP $STATUS" >&2
+    echo "$BODY" | jq '.' >&2
+    return 1
+  fi
 }
 
 create_shape() {
@@ -64,6 +104,18 @@ create_shape() {
   local color="${4:-blue}"
   local x="${5:-0}"
   local y="${6:-0}"
+  
+  # Map color names
+  case "$color" in
+    yellow) color="light_yellow" ;;
+    red) color="red" ;;
+    green) color="green" ;;
+    blue) color="blue" ;;
+    orange) color="orange" ;;
+    pink) color="light_pink" ;;
+    purple) color="violet" ;;
+    gray|grey) color="gray" ;;
+  esac
   
   local payload=$(jq -n \
     --arg content "$content" \
@@ -84,23 +136,34 @@ create_shape() {
         y: ($y | tonumber)
       },
       geometry: {
-        width: 200,
-        height: 100
+        width: 300,
+        height: 150
       }
     }')
   
-  curl -s -X POST \
+  RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
     -H "Authorization: Bearer $TOKEN" \
     -H "Content-Type: application/json" \
     -d "$payload" \
-    "$BASE_URL/boards/$board_id/shapes" | jq '.'
+    "$BASE_URL/boards/$board_id/shapes")
+  
+  STATUS=$(echo "$RESPONSE" | tail -n1)
+  BODY=$(echo "$RESPONSE" | sed '$d')
+  
+  if [ "$STATUS" = "201" ] || [ "$STATUS" = "200" ]; then
+    echo "$BODY" | jq '.'
+  else
+    echo "Error: HTTP $STATUS" >&2
+    echo "$BODY" | jq '.' >&2
+    return 1
+  fi
 }
 
 create_connector() {
   local board_id="$1"
   local start_id="$2"
   local end_id="$3"
-  local style="${4:-normal}"
+  local style="${4:-curved}"
   local color="${5:-black}"
   
   local payload=$(jq -n \
@@ -113,15 +176,28 @@ create_connector() {
       endItem: {id: $end},
       style: {
         strokeStyle: $style,
-        strokeColor: $color
-      }
+        strokeColor: $color,
+        strokeWidth: "2"
+      },
+      shape: $style
     }')
   
-  curl -s -X POST \
+  RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
     -H "Authorization: Bearer $TOKEN" \
     -H "Content-Type: application/json" \
     -d "$payload" \
-    "$BASE_URL/boards/$board_id/connectors" | jq '.'
+    "$BASE_URL/boards/$board_id/connectors")
+  
+  STATUS=$(echo "$RESPONSE" | tail -n1)
+  BODY=$(echo "$RESPONSE" | sed '$d')
+  
+  if [ "$STATUS" = "201" ] || [ "$STATUS" = "200" ]; then
+    echo "$BODY" | jq '.'
+  else
+    echo "Error: HTTP $STATUS" >&2
+    echo "$BODY" | jq '.' >&2
+    return 1
+  fi
 }
 
 usage() {
