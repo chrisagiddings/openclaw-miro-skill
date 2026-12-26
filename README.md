@@ -1,5 +1,9 @@
 # Miro Skill for OpenClaw
 
+> **The Miro skill is retired.** It won't get new features, bug fixes or security updates, and anything described below as planned won't be built. The code stays here under the MIT license.
+>
+> If you stop using it, delete the Miro access token you saved for it, then revoke it in your Miro app settings.
+
 OpenClaw skill for Miro REST API - manage boards, create diagrams, and automate whiteboard workflows.
 
 ## Features
